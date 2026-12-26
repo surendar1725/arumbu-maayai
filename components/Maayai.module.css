@@ -37,7 +37,9 @@
 
 .tray { flex: none; padding: 12px 0 env(safe-area-inset-bottom); border-radius: 22px 22px 0 0; box-shadow: 0 -10px 30px rgba(70,52,28,.1); background: var(--paper); color: var(--ink); }
 .tray p { text-align: center; font-family: var(--serif), serif; font-size: 1.25rem; font-style: italic; }
-.tray ul { display: flex; gap: 2px; margin: 6px 0 0; padding: 0 8px; overflow-x: auto; list-style: none; scrollbar-width: none; }
+/* no native scroller here: the page slides it itself, so nothing can take a pull away */
+.tray, .tray ul { touch-action: none; }
+.tray ul { display: flex; gap: 2px; margin: 6px 0 0; padding: 0 8px; overflow-x: hidden; list-style: none; scrollbar-width: none; }
 .tray li { flex: none; }
 .tray button { display: block; width: 78px; height: 124px; padding: 0; border: 0; background: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .tray img { width: 100%; height: 100%; object-fit: cover; object-position: top; transform-origin: 50% 100%; transition: transform .25s cubic-bezier(.3,1.8,.5,1); pointer-events: none; }

@@ -3,7 +3,7 @@
 
 // The first screen. Pull a flower out of the garden into your hand; touch a flower in the bunch to change
 // its colour, or pull it out again.
-import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { BASE } from '@/lib/base';
 import META from '@/lib/meta.json';
 import { FAMILIES, familyOf, MAX_GREENS, MAX_STEMS, stemOf } from '@/lib/stems';
@@ -11,7 +11,8 @@ import { isGreen, room } from '@/lib/wish';
 import { arrange, BouquetArt } from './BouquetArt';
 import css from './Maayai.module.css';
 
-const SNAP = 18; // how far a flower is pulled before it comes off
+const RISE = 22; // how far up a finger goes before it is plucking
+const SLIDE = 14; // how far sideways, without rising, before it is sliding the garden
 const LIFT = 30; // how far above where it started it must be let go to join the bunch
 const HELD = 170; // width of the flower in the hand
 
@@ -42,6 +43,15 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
   const dragged = useRef(false);
   const flight = useRef<{ key: string; x: number; y: number; width: number } | null>(null);
   const holder = useRef<HTMLDivElement>(null);
+
+  // Safari can still start a scroll of its own despite touch-action, which would cancel the pull
+  const shelf = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = shelf.current;
+    const keep = (e: Event) => e.preventDefault();
+    el?.addEventListener('touchmove', keep, { passive: false });
+    return () => el?.removeEventListener('touchmove', keep);
+  }, []);
 
   const flowers = stems.filter((s) => !isGreen(s));
   const heads = arrange(flowers);
@@ -110,21 +120,26 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
   const move = (out: boolean) => (e: PointerEvent<HTMLButtonElement>) => {
     const p = pull.current;
     if (!p) return;
-    // The phone is not left to guess between scrolling and plucking, as it gives up on any slanted pull.
-    // Anything within about 60 degrees of straight up is a pull; flatter than that slides the garden along.
-    if (!out && !p.way) {
-      const across = Math.abs(e.clientX - p.x), up = p.y - e.clientY;
-      if (Math.hypot(across, up) < 8) return;
-      p.way = up > 0 && up * 1.7 >= across ? 'pull' : 'scroll';
-    }
-    if (p.way === 'scroll') {
-      p.speed = p.last - e.clientX;
-      p.last = e.clientX;
-      if (garden.current) garden.current.scrollLeft += p.speed;
-      return;
+    // A thumb swings in an arc and often sets off sideways, so nothing is settled by the first few pixels:
+    // rising far enough plucks, whatever came before. Only a flat swipe slides the garden along.
+    if (!out && p.way !== 'pull') {
+      if (p.y - e.clientY > RISE) p.way = 'pull';
+      else {
+        if (!p.way && Math.abs(e.clientX - p.x) > SLIDE) p.way = 'scroll';
+        if (p.way === 'scroll') {
+          p.speed = p.last - e.clientX;
+          if (garden.current) garden.current.scrollLeft += p.speed;
+        }
+        p.last = e.clientX;
+        // until it is sideways, let the stem stretch towards the finger
+        const img = e.currentTarget.querySelector('img');
+        const up = p.way ? 0 : Math.max(0, p.y - e.clientY);
+        if (img) img.style.transform = up ? `translateY(${-up * 0.6}px) scaleY(${1 + up / 200})` : '';
+        return;
+      }
     }
     const far = out ? Math.hypot(e.clientX - p.x, e.clientY - p.y) : p.y - e.clientY;
-    if (!p.off && far > (out ? 14 : SNAP)) {
+    if (!p.off && (!out || far > 14)) {
       p.off = true;
       buzz(8);
       rest(e.currentTarget);
@@ -134,10 +149,6 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
       const tilt = Math.max(-22, Math.min(22, (p.last - e.clientX) * 1.6));
       p.last = e.clientX;
       setHeld({ art: p.art, x: e.clientX, y: e.clientY, tilt, out });
-    } else if (!out) {
-      // the stem stretches before it gives
-      const img = e.currentTarget.querySelector('img');
-      if (img) img.style.transform = `translateY(${-Math.max(0, far) * 0.6}px) scaleY(${1 + Math.max(0, far) / 200})`;
     }
   };
   const cancel = (e: PointerEvent<HTMLButtonElement>) => {
@@ -231,7 +242,7 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
         <button type="button" className={css.glass} onClick={() => { setChosen(null); onSurprise(); }}>Pick for me</button>
         <button type="button" className={css.glass} disabled={!stems.length} onClick={() => { setChosen(null); onUndo(); }}>Undo</button>
       </div>
-      <div className={css.tray}>
+      <div ref={shelf} className={css.tray} onContextMenu={(e) => e.preventDefault()}>
         <div className={css.colours}>
           <p aria-live="polite">
             {!stems.length && <span className={css.up} aria-hidden="true">↑ </span>}

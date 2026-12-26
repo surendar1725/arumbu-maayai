@@ -115,6 +115,17 @@ describe('plucking with a thumb', () => {
     return flower.closest('ul')!;
   };
 
+  it('plucks when the thumb sets off sideways and then rises', () => {
+    vi.stubGlobal('PointerEvent', MouseEvent);
+    render(<Maayai />);
+    click('Build your own to send');
+    const flower = screen.getByRole('button', { name: 'Sunflower' });
+    fireEvent.pointerDown(flower, { clientX: 200, clientY: 700 });
+    for (const [x, y] of [[215, 697], [238, 690], [255, 670], [262, 640]]) fireEvent.pointerMove(flower, { clientX: x, clientY: y });
+    fireEvent.pointerUp(flower, { clientX: 262, clientY: 640 });
+    expect(screen.getByRole('img', { name: 'Your bunch of 1 stems' })).toBeTruthy();
+  });
+
   it('plucks on a short, slanted pull', () => {
     swipe(50, -40);
     expect(screen.getByRole('img', { name: 'Your bunch of 1 stems' })).toBeTruthy();
