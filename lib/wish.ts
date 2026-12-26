@@ -1,15 +1,17 @@
 // A virtual bouquet travels entirely inside its link, after the "#". That part is never sent to the server,
 // so there is nothing to store and the note stays between the two people.
+import { MOODS } from './moods';
 import { MAX_GREENS, MAX_STEMS, PAPERS, RIBBONS, STEMS } from './stems';
 
 
-export const LIMITS = { name: 30, note: 160 };
+// long enough for a letter or a poem; the link grows with what is written
+export const LIMITS = { name: 30, note: 1500 };
 
 export type Wish = { stems: number[]; paper: string; ribbon: string; to: string; from: string; note: string; occasion: string };
 
-export const OCCASIONS = ['Thinking of you', 'Happy birthday', 'I miss you', 'Thank you', 'Congratulations', 'Get well soon', 'I am sorry', 'With love'];
+export const OCCASIONS = MOODS.map((m) => m.id);
 // paper and ribbon that go together
-export const LOOKS = [['Kraft', 'Red'], ['Ivory', 'Navy'], ['Blush', 'White'], ['Sage', 'Gold']] as const;
+export const LOOKS = [['Kraft', 'Red'], ['Gauze', 'Pink'], ['Frosted', 'Ivory'], ['Newsprint', 'Red'], ['Dotted', 'White']] as const;
 
 export const isGreen = (art: number) => art >= 100;
 export const room = (stems: number[], art: number) =>
@@ -22,7 +24,7 @@ export const encodeWish = (w: Wish) => toBase64(JSON.stringify([1, w.stems, w.pa
 
 // anyone can type a link, so everything in it is checked before it is shown
 export function decodeWish(code: string): Wish | null {
-  if (!code || code.length > 2000) return null;
+  if (!code || code.length > 12_000) return null;
   try {
     const [version, stems, paper, ribbon, to, from, note, occasion] = JSON.parse(fromBase64(code));
     if (version !== 1 || !Array.isArray(stems)) return null;
@@ -32,8 +34,8 @@ export function decodeWish(code: string): Wish | null {
     const text = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '');
     return {
       stems: kept,
-      paper: PAPERS.some((p) => p.name === paper) ? paper : PAPERS[0].name,
-      ribbon: RIBBONS.some((r) => r.name === ribbon) ? ribbon : RIBBONS[0].name,
+      paper: PAPERS.includes(paper) ? paper : PAPERS[0],
+      ribbon: RIBBONS.includes(ribbon) ? ribbon : RIBBONS[0],
       to: text(to, LIMITS.name),
       from: text(from, LIMITS.name),
       note: text(note, LIMITS.note),

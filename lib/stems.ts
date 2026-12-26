@@ -1,59 +1,58 @@
-// SAMPLE PRICES, per stem, until real shops give theirs.
-// `art` 0-15 is public/flowers/stem-N.webp; 100 and up is sprig-(art-100).webp.
-// premium: imported or specialty stems. classics: everyday cut flowers.
-// greens: fillers and foliage.
-export type Category = 'premium' | 'classics' | 'greens';
+// Flowers by family, one art per colour. `art` 0-24 is public/flowers/stem-N.webp; 100 and up is sprig-(art-100).
+// Colours 16-24 are made by tools/make_variants.py and take their shape from the flower in `like`.
+export type Stem = { art: number; name: string; colour: string; swatch: string; like?: number };
 
-export const CATEGORIES: [Category, string][] = [['premium', 'Premium'], ['classics', 'Classics'], ['greens', 'Greens & fillers']];
-
-export const STEMS: { art: number; name: string; price: number; category: Category }[] = [
-  { art: 0, name: 'Pink tulip', price: 90, category: 'premium' },
-  { art: 1, name: 'White tulip', price: 90, category: 'premium' },
-  { art: 2, name: 'Sunflower', price: 100, category: 'classics' },
-  { art: 3, name: 'Oriental lily', price: 150, category: 'premium' },
-  { art: 4, name: 'Pink rose', price: 110, category: 'premium' },
-  { art: 5, name: 'Cream rose', price: 110, category: 'premium' },
-  { art: 8, name: 'Red rose', price: 100, category: 'classics' },
-  { art: 6, name: 'Purple orchid', price: 220, category: 'premium' },
-  { art: 7, name: 'White orchid', price: 220, category: 'premium' },
-  { art: 13, name: 'Peony', price: 280, category: 'premium' },
-  { art: 10, name: 'Hydrangea', price: 250, category: 'premium' },
-  { art: 9, name: 'Delphinium', price: 160, category: 'premium' },
-  { art: 15, name: 'Lisianthus', price: 140, category: 'premium' },
-  { art: 12, name: 'Carnation', price: 60, category: 'classics' },
-  { art: 11, name: 'Gerbera', price: 70, category: 'classics' },
-  { art: 14, name: 'Anthurium', price: 130, category: 'classics' },
-  { art: 100, name: 'Fern', price: 40, category: 'greens' },
-  { art: 101, name: 'Baby’s breath', price: 60, category: 'greens' },
-  { art: 102, name: 'Eucalyptus', price: 60, category: 'greens' },
+export const FAMILIES: { name: string; stems: Stem[] }[] = [
+  { name: 'Tulip', stems: [
+    { art: 0, name: 'Pink tulip', colour: 'pink', swatch: '#ec8aa6' },
+    { art: 1, name: 'White tulip', colour: 'white', swatch: '#f6f1e2' },
+    { art: 16, name: 'Yellow tulip', colour: 'yellow', swatch: '#f0c93c', like: 0 },
+    { art: 17, name: 'Purple tulip', colour: 'purple', swatch: '#9b5cc4', like: 0 },
+  ] },
+  { name: 'Rose', stems: [
+    { art: 4, name: 'Pink rose', colour: 'pink', swatch: '#ee9aa8' },
+    { art: 8, name: 'Red rose', colour: 'red', swatch: '#a80f22' },
+    { art: 5, name: 'Cream rose', colour: 'cream', swatch: '#f3e3b6' },
+  ] },
+  { name: 'Sunflower', stems: [{ art: 2, name: 'Sunflower', colour: 'yellow', swatch: '#f5bd16' }] },
+  { name: 'Hydrangea', stems: [
+    { art: 10, name: 'Blue hydrangea', colour: 'blue', swatch: '#5f93dd' },
+    { art: 18, name: 'Pink hydrangea', colour: 'pink', swatch: '#e2689c', like: 10 },
+    { art: 19, name: 'Purple hydrangea', colour: 'purple', swatch: '#8d63d2', like: 10 },
+  ] },
+  { name: 'Lily', stems: [{ art: 3, name: 'Oriental lily', colour: 'white', swatch: '#f4dfe4' }] },
+  { name: 'Gerbera', stems: [
+    { art: 11, name: 'Orange gerbera', colour: 'orange', swatch: '#ee5a12' },
+    { art: 20, name: 'Pink gerbera', colour: 'pink', swatch: '#e43a78', like: 11 },
+    { art: 21, name: 'Yellow gerbera', colour: 'yellow', swatch: '#f6c80f', like: 11 },
+  ] },
+  { name: 'Peony', stems: [{ art: 13, name: 'Peony', colour: 'pink', swatch: '#efa0bd' }] },
+  { name: 'Orchid', stems: [
+    { art: 6, name: 'Purple orchid', colour: 'purple', swatch: '#b12fae' },
+    { art: 7, name: 'White orchid', colour: 'white', swatch: '#f6f4ee' },
+  ] },
+  { name: 'Carnation', stems: [
+    { art: 12, name: 'Pink carnation', colour: 'pink', swatch: '#ec7590' },
+    { art: 22, name: 'Red carnation', colour: 'red', swatch: '#c51b24', like: 12 },
+    { art: 23, name: 'Purple carnation', colour: 'purple', swatch: '#a866cc', like: 12 },
+  ] },
+  { name: 'Delphinium', stems: [
+    { art: 9, name: 'Blue delphinium', colour: 'blue', swatch: '#2740c8' },
+    { art: 24, name: 'Purple delphinium', colour: 'purple', swatch: '#8432c4', like: 9 },
+  ] },
+  { name: 'Lisianthus', stems: [{ art: 15, name: 'Lisianthus', colour: 'white', swatch: '#f2efe4' }] },
+  { name: 'Anthurium', stems: [{ art: 14, name: 'Anthurium', colour: 'red', swatch: '#cb1a1a' }] },
+  { name: 'Fern', stems: [{ art: 100, name: 'Fern', colour: 'green', swatch: '#4c7a3a' }] },
+  { name: 'Baby’s breath', stems: [{ art: 101, name: 'Baby’s breath', colour: 'white', swatch: '#f4f4ee' }] },
+  { name: 'Eucalyptus', stems: [{ art: 102, name: 'Eucalyptus', colour: 'green', swatch: '#8aa893' }] },
 ];
 
-export const PAPERS = [
-  { name: 'Kraft', color: '#cfab7f' },
-  { name: 'Blush', color: '#e8b4bc' },
-  { name: 'Sage', color: '#a9bfa0' },
-  { name: 'Sky', color: '#a9c8e8' },
-  { name: 'Lilac', color: '#c3b1dd' },
-  { name: 'Ivory', color: '#efe8da' },
-  { name: 'Charcoal', color: '#4a4f5a' },
-];
-export const RIBBONS = [
-  { name: 'Navy', color: '#1c2431' },
-  { name: 'Red', color: '#b3162c' },
-  { name: 'Gold', color: '#c39a3b' },
-  { name: 'White', color: '#ffffff' },
-];
+export const STEMS = FAMILIES.flatMap((f) => f.stems);
+export const stemOf = (art: number) => STEMS.find((s) => s.art === art)!;
+export const familyOf = (art: number) => FAMILIES.find((f) => f.stems.some((s) => s.art === art))!;
 
-// SAMPLE LIMITS, until shops say how much one wrap holds. Greens and fillers count on their own.
+export const PAPERS = ['Kraft', 'Gauze', 'Frosted', 'Newsprint', 'Dotted'] as const;
+export const RIBBONS = ['Red', 'Pink', 'Ivory', 'White'] as const;
+
 export const MAX_STEMS = 12; // flowers
 export const MAX_GREENS = 6;
-
-// How florists wrap by size: a sleeve for one stem, a narrow cone for a few, a flared wrap for a bunch.
-// SAMPLE PRICES. `up` is the most flowers that wrap is used for.
-export const WRAPS = [
-  { id: 'sleeve', name: 'Single stem sleeve', price: 30, up: 1 },
-  { id: 'cone', name: 'Slim cone', price: 40, up: 3 },
-  { id: 'posy', name: 'Posy wrap', price: 60, up: 7 },
-  { id: 'full', name: 'Full bouquet wrap', price: 80, up: Infinity },
-] as const;
-export const wrapFor = (flowers: number) => WRAPS.find((w) => flowers <= w.up)!;

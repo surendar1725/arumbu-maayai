@@ -25,7 +25,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-const bunch = { stems: [0, 0, 101], paper: 'Sage', ribbon: 'Gold', to: 'அம்மா', from: 'Sam', note: 'Miss you 🌷', occasion: 'I miss you' };
+const bunch = { stems: [0, 0, 101], paper: 'Gauze', ribbon: 'Pink', to: 'அம்மா', from: 'Sam', note: 'Miss you 🌷', occasion: 'I miss you' };
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const wait = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -40,51 +40,146 @@ describe('virtual bouquet link', () => {
     const big = decodeWish(encodeWish({ ...bunch, stems: [...Array(20).fill(0), 9999], paper: 'Gold leaf', note: 'x'.repeat(500), occasion: 'You won a prize' }))!;
     expect(big.stems).toHaveLength(12);
     expect(big.paper).toBe('Kraft');
-    expect(big.note).toHaveLength(160);
+    expect(big.note).toHaveLength(500);
+    expect(decodeWish(encodeWish({ ...bunch, note: 'அ'.repeat(2000) }))!.note).toHaveLength(1500);
     expect(big.occasion).toBe('');
   });
 });
 
-describe('maayai journey', () => {
-  it('picks, writes, sends and gives a link that opens the same bouquet', async () => {
-    vi.useFakeTimers();
+describe('plucking', () => {
+  const drag = (from: number, to: number) => {
+    const flower = screen.getByRole('button', { name: 'Sunflower' });
+    fireEvent.pointerDown(flower, { clientY: from });
+    fireEvent.pointerMove(flower, { clientY: to });
+    fireEvent.pointerUp(flower, { clientY: to });
+    fireEvent.click(flower);
+  };
+  const stems = (n: number) => screen.getByRole('img', { name: `Your bunch of ${n} stems` });
+
+  it('says what the page is for, and adds one flower for one pull', () => {
+    vi.stubGlobal('PointerEvent', MouseEvent);
     render(<Maayai />);
-    expect(screen.queryByRole('button', { name: 'Wrap' })).toBeNull();
-    click('Pink rose');
-    click('Wrap');
-    fireEvent.change(screen.getByLabelText('For'), { target: { value: 'Amma' } });
-    fireEvent.change(screen.getByLabelText('Occasion'), { target: { value: 'Thank you' } });
-    click('⌃Swipe up to send'.slice(1));
-    await wait();
-    const link = screen.getByTestId('preview').getAttribute('href')!;
-    expect(decodeWish(link.split('#')[1])).toMatchObject({ stems: [4], to: 'Amma', occasion: 'Thank you' });
+    expect(screen.getByRole('heading', { name: 'Send flowers to someone you love' })).toBeTruthy();
+    click('Build your own to send');
+    drag(700, 300);
+    expect(stems(1)).toBeTruthy();
   });
 
-  it('opens a bouquet from its link and sends one back', async () => {
+  it('leaves the flower in the garden when it is let go there', () => {
+    vi.stubGlobal('PointerEvent', MouseEvent);
+    render(<Maayai />);
+    click('Build your own to send');
+    const flower = screen.getByRole('button', { name: 'Sunflower' });
+    fireEvent.pointerDown(flower, { clientY: 700 });
+    fireEvent.pointerMove(flower, { clientY: 500 });
+    fireEvent.pointerUp(flower, { clientY: 690 });
+    fireEvent.click(flower);
+    expect(stems(0)).toBeTruthy();
+  });
+});
+
+describe('changing the bunch', () => {
+  it('recolours and removes a flower that is touched', () => {
+    render(<Maayai />);
+    click('Build your own to send');
+    click('Pink rose');
+    click('Pink rose in your bunch');
+    click('Change to red');
+    expect(screen.getByRole('button', { name: 'Red rose in your bunch' })).toBeTruthy();
+    click('Remove');
+    expect(screen.queryByRole('button', { name: /in your bunch/ })).toBeNull();
+  });
+
+  it('offers the other colours of a flower in the garden', () => {
+    render(<Maayai />);
+    click('Build your own to send');
+    click('Pink tulip');
+    click('purple tulip in the garden');
+    click('Purple tulip');
+    expect(screen.getByRole('button', { name: 'Purple tulip in your bunch' })).toBeTruthy();
+  });
+});
+
+describe('maayai journey', () => {
+  it('says who it is for, picks, writes, sends and gives a link that opens the same bouquet', async () => {
+    vi.useFakeTimers();
+    render(<Maayai />);
+    click('Build your own to send');
+    expect(screen.queryByRole('button', { name: 'Wrap it →' })).toBeNull();
+    click('Pink rose');
+    click('Wrap it →');
+    click('Write your card');
+    const note = () => (screen.getByLabelText('Your message') as HTMLTextAreaElement).value;
+    click('I miss you');
+    expect(note()).toBe('It is quieter without you.');
+    click('Thank you');
+    expect(note()).toBe('You made it easier.');
+    click('I miss you');
+    fireEvent.change(screen.getByLabelText('Dear'), { target: { value: 'Amma' } });
+    fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'Line one\nLine two' } });
+    click('With love');
+    expect(note()).toBe('Line one\nLine two');
+    click('I miss you');
+    click('Tuck it into the flowers');
+    await wait(3000);
+    click('Or tap here to send');
+    await wait(2000);
+    const link = screen.getByTestId('preview').getAttribute('href')!;
+    expect(decodeWish(link.split('#')[1])).toMatchObject({ stems: [4], to: 'Amma', occasion: 'I miss you', note: 'Line one\nLine two' });
+  });
+
+  it('opens a bouquet from its link and picks some back', async () => {
     vi.useFakeTimers();
     window.history.replaceState(null, '', `/#${encodeWish(bunch)}`);
     render(<Maayai />);
-    expect(screen.getByText('Opening your flowers…')).toBeTruthy();
     await wait();
+    expect(screen.queryByText('Miss you 🌷')).toBeNull();
+    click('Or tap here to open');
+    click('Open your card');
+    click('Break the seal');
+    expect(screen.queryByText('Miss you 🌷')).toBeNull();
+    click('Open the card');
     expect(screen.getByText('Miss you 🌷')).toBeTruthy();
-    click('Send flowers back to Sam');
+    click('Close the card');
+    click('Pick some for Sam');
     click('Pink rose');
-    click('Wrap');
-    expect((screen.getByLabelText('For') as HTMLInputElement).value).toBe('Sam');
+    click('Wrap it →');
+    click('Write your card');
+    expect((screen.getByLabelText('Dear') as HTMLInputElement).value).toBe('Sam');
   });
 
-  it('holds the arrival until the pictures are here, but not for ever', async () => {
+  it('cannot be opened until the pictures are here, but does not wait for ever', async () => {
     vi.useFakeTimers();
     slow = true;
     window.history.replaceState(null, '', `/#${encodeWish(bunch)}`);
     render(<Maayai />);
     await wait(5000);
-    expect(screen.getByText('Opening your flowers…')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Or tap here to open' })).toBeNull();
     await act(async () => waiting.forEach((arrive) => arrive()));
-    expect(screen.getByText('Miss you 🌷')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Or tap here to open' })).toBeTruthy();
+  });
 
-    click('Play again');
-    await wait(12_000);
-    expect(screen.getByText('Miss you 🌷')).toBeTruthy();
+  it('holding sends, and letting go early does not', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    vi.stubGlobal('PointerEvent', MouseEvent);
+    render(<Maayai />);
+    click('Build your own to send');
+    click('Pink rose');
+    click('Wrap it →');
+    click('Write your card');
+    click('With love');
+    click('Poem');
+    click('Tuck it into the flowers');
+    await wait(3000);
+    const hold = screen.getByRole('button', { name: 'Hold to send' });
+    fireEvent.pointerDown(hold);
+    await wait(500);
+    fireEvent.pointerUp(hold);
+    await wait(2000);
+    expect(screen.queryByTestId('preview')).toBeNull();
+    fireEvent.pointerDown(hold);
+    await wait(2500);
+    await wait(2000);
+    expect(screen.getByTestId('preview')).toBeTruthy();
   });
 });

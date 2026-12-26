@@ -1,6 +1,6 @@
 # Arumbu maayai
 
-Virtual flowers for phones: make a bouquet, write a note, send it as a link.
+Virtual flowers for phones: make a bouquet, write a letter or a poem on a card, send it as a link.
 
 - `npm install`, then `npm run dev`
 - `npm test`
