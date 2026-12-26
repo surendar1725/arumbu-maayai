@@ -11,7 +11,8 @@ import { isGreen, room } from '@/lib/wish';
 import { arrange, BouquetArt } from './BouquetArt';
 import css from './Maayai.module.css';
 
-const SNAP = 30; // how far a flower is pulled before it comes off
+const SNAP = 18; // how far a flower is pulled before it comes off
+const LIFT = 30; // how far above where it started it must be let go to join the bunch
 const HELD = 170; // width of the flower in the hand
 
 const picture = (art: number) => (isGreen(art) ? `${BASE}/flowers/sprig-${art - 100}.webp` : `${BASE}/flowers/stem-${art}.webp`);
@@ -34,7 +35,9 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
   // the colour the garden offers for each family
   const [colours, setColours] = useState<Record<string, number>>({});
   const [showing, setShowing] = useState('Rose');
-  const pull = useRef<{ art: number; x: number; y: number; off: boolean; last: number } | null>(null);
+  const pull = useRef<{ art: number; x: number; y: number; off: boolean; last: number; way?: 'pull' | 'scroll'; speed: number } | null>(null);
+  const garden = useRef<HTMLUListElement>(null);
+  const glide = useRef(0);
   // a drag ends with a click, which must not count as a tap as well
   const dragged = useRef(false);
   const flight = useRef<{ key: string; x: number; y: number; width: number } | null>(null);
@@ -100,12 +103,26 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
   // shared by the garden and the bunch: `out` means the flower is being pulled from the bunch
   const down = (art: number) => (e: PointerEvent<HTMLButtonElement>) => {
     dragged.current = false;
-    pull.current = { art, x: e.clientX, y: e.clientY, off: false, last: e.clientX };
+    cancelAnimationFrame(glide.current);
+    pull.current = { art, x: e.clientX, y: e.clientY, off: false, last: e.clientX, speed: 0 };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const move = (out: boolean) => (e: PointerEvent<HTMLButtonElement>) => {
     const p = pull.current;
     if (!p) return;
+    // The phone is not left to guess between scrolling and plucking, as it gives up on any slanted pull.
+    // Anything within about 60 degrees of straight up is a pull; flatter than that slides the garden along.
+    if (!out && !p.way) {
+      const across = Math.abs(e.clientX - p.x), up = p.y - e.clientY;
+      if (Math.hypot(across, up) < 8) return;
+      p.way = up > 0 && up * 1.7 >= across ? 'pull' : 'scroll';
+    }
+    if (p.way === 'scroll') {
+      p.speed = p.last - e.clientX;
+      p.last = e.clientX;
+      if (garden.current) garden.current.scrollLeft += p.speed;
+      return;
+    }
     const far = out ? Math.hypot(e.clientX - p.x, e.clientY - p.y) : p.y - e.clientY;
     if (!p.off && far > (out ? 14 : SNAP)) {
       p.off = true;
@@ -132,6 +149,19 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
   const release = (e: PointerEvent<HTMLButtonElement>) => {
     const p = pull.current;
     cancel(e);
+    if (p?.way === 'scroll') {
+      dragged.current = true;
+      // a flick keeps the garden sliding for a moment
+      let speed = p.speed;
+      const slide = () => {
+        if (!garden.current || Math.abs(speed) < 0.5) return;
+        garden.current.scrollLeft += speed;
+        speed *= 0.93;
+        glide.current = requestAnimationFrame(slide);
+      };
+      if (!still()) slide();
+      return null;
+    }
     if (!p?.off) return null;
     dragged.current = true;
     return p;
@@ -205,13 +235,13 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
         <div className={css.colours}>
           <p aria-live="polite">
             {!stems.length && <span className={css.up} aria-hidden="true">↑ </span>}
-            {!stems.length ? 'Pull a flower up' : stemOf(colours[family.name] ?? family.stems[0].art).name}
+            {!stems.length ? 'Tap or pull a flower up' : stemOf(colours[family.name] ?? family.stems[0].art).name}
           </p>
           {stems.length > 0 && family.stems.length > 1 && family.stems.map((s) => (
             <button key={s.art} type="button" aria-label={`${s.colour} ${family.name.toLowerCase()} in the garden`} aria-pressed={(colours[family.name] ?? family.stems[0].art) === s.art} style={{ '--c': s.swatch } as CSSProperties} className={css.dot} onClick={() => { setChosen(null); offer(s.art); }} />
           ))}
         </div>
-        <ul>
+        <ul ref={garden}>
           {FAMILIES.map((f, i) => {
             const art = colours[f.name] ?? f.stems[0].art;
             return (
@@ -227,7 +257,7 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
                   onPointerUp={(e) => {
                     const p = release(e);
                     // let go back over the garden and it stays there
-                    if (p && p.y - e.clientY > 60) pluck(p.art, e.clientX, e.clientY - 50, HELD);
+                    if (p && p.y - e.clientY > LIFT) pluck(p.art, e.clientX, e.clientY - 50, HELD);
                   }}
                   onClick={(e) => {
                     const at = e.currentTarget.getBoundingClientRect();

@@ -100,6 +100,33 @@ describe('changing the bunch', () => {
   });
 });
 
+describe('plucking with a thumb', () => {
+  // a finger moving from one point to another on a flower in the garden
+  const swipe = (dx: number, dy: number) => {
+    vi.stubGlobal('PointerEvent', MouseEvent);
+    render(<Maayai />);
+    click('Build your own to send');
+    const flower = screen.getByRole('button', { name: 'Sunflower' });
+    fireEvent.pointerDown(flower, { clientX: 200, clientY: 700 });
+    fireEvent.pointerMove(flower, { clientX: 200 + dx / 2, clientY: 700 + dy / 2 });
+    fireEvent.pointerMove(flower, { clientX: 200 + dx, clientY: 700 + dy });
+    fireEvent.pointerUp(flower, { clientX: 200 + dx, clientY: 700 + dy });
+    fireEvent.click(flower);
+    return flower.closest('ul')!;
+  };
+
+  it('plucks on a short, slanted pull', () => {
+    swipe(50, -40);
+    expect(screen.getByRole('img', { name: 'Your bunch of 1 stems' })).toBeTruthy();
+  });
+
+  it('slides the garden on a sideways swipe, without plucking', () => {
+    const garden = swipe(-120, -10);
+    expect(garden.scrollLeft).toBeGreaterThan(0);
+    expect(screen.getByRole('img', { name: 'Your bunch of 0 stems' })).toBeTruthy();
+  });
+});
+
 describe('maayai journey', () => {
   it('says who it is for, picks, writes, sends and gives a link that opens the same bouquet', async () => {
     vi.useFakeTimers();
