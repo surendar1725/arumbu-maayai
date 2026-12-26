@@ -4,6 +4,7 @@
 // Make a bouquet, write on it, swipe it up to send. Whoever opens the link watches it arrive.
 import { useEffect, useRef, useState } from 'react';
 import { BASE } from '@/lib/base';
+import { load, pictures } from '@/lib/pictures';
 import { useSky, type Sky } from '@/lib/sky';
 import { STEMS } from '@/lib/stems';
 import { decodeWish, encodeWish, isGreen, LIMITS, LOOKS, OCCASIONS, room, type Wish } from '@/lib/wish';
@@ -48,12 +49,17 @@ export default function Maayai() {
     return () => window.removeEventListener('hashchange', read);
   }, []);
 
-  // a short wait, so the flowers arrive instead of just being there
+  // the flowers arrive once their pictures are here, and not before a short pause
   useEffect(() => {
     setArrived(false);
     if (!gift || gift === 'broken') return;
-    const timer = setTimeout(() => setArrived(true), 900);
-    return () => clearTimeout(timer);
+    let gone = false;
+    const after = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+    // after 12 seconds show what there is rather than wait for ever
+    Promise.all([after(900), Promise.race([Promise.all(pictures(gift).map(load)), after(12_000)])]).then(() => !gone && setArrived(true));
+    return () => {
+      gone = true;
+    };
   }, [gift, play]);
 
   useEffect(() => {
