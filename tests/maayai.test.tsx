@@ -27,6 +27,8 @@ afterEach(() => {
 });
 
 const bunch = { stems: [0, 0, 101], paper: 'Gauze', ribbon: 'Pink', to: 'அம்மா', from: 'Sam', note: 'Miss you 🌷', occasion: 'I miss you' };
+// a link written out in full, as the first ones were: anything at all can be put in it
+const written = (w: typeof bunch) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([1, w.stems, w.paper, w.ribbon, w.to, w.from, w.note, w.occasion])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const wait = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -35,14 +37,34 @@ describe('virtual bouquet link', () => {
     expect(decodeWish(encodeWish(bunch))).toEqual(bunch);
   });
 
+  // written by the first format, and by the packed one: both must open for as long as people keep them
+  it('still opens links that were already sent', () => {
+    const first = btoa(JSON.stringify([1, [4, 101], 'Gauze', 'Pink', 'Amma', 'Sam', 'It is quieter without you.', 'I miss you'])).replace(/=+$/, '');
+    const wish = { stems: [4, 101], paper: 'Gauze', ribbon: 'Pink', to: 'Amma', from: 'Sam', note: 'It is quieter without you.', occasion: 'I miss you' };
+    expect(decodeWish(first)).toEqual(wish);
+    expect(encodeWish(wish)).toBe('2AgRlCQIEQW1tYQNTYW0F');
+    expect(decodeWish('2AgRlCQIEQW1tYQNTYW0F')).toEqual(wish);
+  });
+
+  it('carries the longest letter in Tamil', () => {
+    const long = { ...bunch, note: 'அ'.repeat(1500) };
+    expect(decodeWish(encodeWish(long))).toEqual(long);
+  });
+
+  it('keeps the link short, and refuses a cut one', () => {
+    const code = encodeWish({ ...bunch, note: 'It is quieter without you.', to: 'Amma' });
+    expect(code.length).toBeLessThan(40);
+    expect(decodeWish(code.slice(0, 8))).toBeNull();
+  });
+
   it('refuses nonsense and trims what is too much', () => {
     expect(decodeWish('not-a-bouquet')).toBeNull();
-    expect(decodeWish(encodeWish({ ...bunch, stems: [101] }))).toBeNull();
-    const big = decodeWish(encodeWish({ ...bunch, stems: [...Array(20).fill(0), 9999], paper: 'Gold leaf', note: 'x'.repeat(500), occasion: 'You won a prize' }))!;
+    expect(decodeWish(written({ ...bunch, stems: [101] }))).toBeNull();
+    const big = decodeWish(written({ ...bunch, stems: [...Array(20).fill(0), 9999], paper: 'Gold leaf', note: 'x'.repeat(500), occasion: 'You won a prize' }))!;
     expect(big.stems).toHaveLength(12);
     expect(big.paper).toBe('Kraft');
     expect(big.note).toHaveLength(500);
-    expect(decodeWish(encodeWish({ ...bunch, note: 'அ'.repeat(2000) }))!.note).toHaveLength(1500);
+    expect(decodeWish(written({ ...bunch, note: 'அ'.repeat(2000) }))!.note).toHaveLength(1500);
     expect(big.occasion).toBe('');
   });
 });
@@ -176,7 +198,7 @@ describe('arranging the bunch', () => {
     expect(got).toEqual(stems);
     expect(got.map(artOf)).toEqual([2, 4, 101]);
     expect(spotOf(got[0])).toEqual({ x: 30, y: 40, layer: 1 });
-    expect(decodeWish(encodeWish({ ...bunch, stems: [-1, 4.5, 4] }))!.stems).toEqual([4]);
+    expect(decodeWish(written({ ...bunch, stems: [-1, 4.5, 4] }))!.stems).toEqual([4]);
   });
 });
 
