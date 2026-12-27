@@ -55,3 +55,10 @@
 @keyframes ink { from { opacity: 0; filter: blur(4px); transform: translateY(8px); } }
 
 @media (prefers-reduced-motion: reduce) { .room, .room * { animation: none !important; transition: none !important; } .drawn .envelope, .open .envelope { display: none; } }
+
+/* a wide screen can hold a bigger card */
+@media (min-width: 900px) and (min-height: 500px) {
+  .envelope { width: 440px; }
+  .card { width: 420px; height: min(74dvh, 600px); }
+  .words { padding: 40px 36px; font-size: 1.5rem; }
+}

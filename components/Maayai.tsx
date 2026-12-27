@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { BASE } from '@/lib/base';
+import { useDesktop } from '@/lib/desktop';
 import { moodOf, MOODS } from '@/lib/moods';
 import { load, pictures } from '@/lib/pictures';
 import { artOf, stemOf, STEMS } from '@/lib/stems';
@@ -44,6 +45,8 @@ export default function Maayai() {
   const [reading, setReading] = useState(false);
   const [read, setRead] = useState(false);
   const [status, setStatus] = useState('');
+  const desktop = useDesktop();
+  const press = desktop ? 'click' : 'tap';
   const petals = useRef<PetalsHandle>(null);
   const flowersEl = useRef<HTMLDivElement>(null);
   // earlier bunches, so Undo takes back a move as well as a pluck
@@ -183,7 +186,7 @@ export default function Maayai() {
     );
   } else if (gift) {
     screen = (
-      <section key={play} className={`${css.screen} ${open ? css.opened : ''}`}>
+      <section key={play} className={`${css.screen} ${css.split} ${open ? css.opened : ''}`}>
         {bar()}
         <div className={css.head1}>
           <h1>{open ? gift.occasion || 'For you' : `${gift.to ? `${gift.to}, ` : ''}someone picked you flowers`}</h1>
@@ -205,7 +208,7 @@ export default function Maayai() {
             </div>
           </div>
         ) : ready ? (
-          <Hold label="Hold to open" tap="Or tap here to open" onProgress={follow} onDone={opened} />
+          <Hold label="Hold to open" tap={`Or ${press} here to open`} onProgress={follow} onDone={opened} />
         ) : (
           <p className={css.after} role="status">Gathering your flowers…</p>
         )}
@@ -213,7 +216,7 @@ export default function Maayai() {
     );
   } else if (step === 'home') {
     screen = (
-      <section className={css.screen}>
+      <section className={`${css.screen} ${css.split}`}>
         {bar()}
         <div className={css.head1}>
           <h1>Send flowers to someone you love</h1>
@@ -227,14 +230,14 @@ export default function Maayai() {
     );
   } else if (step === 'pick') {
     screen = (
-      <section className={css.screen}>
+      <section className={`${css.screen} ${css.picking}`}>
         {bar(() => go('home'), flowers > 0 && <button type="button" className={css.pill} onClick={() => go('wrap')}>Wrap it →</button>)}
         <Picker stems={wish.stems} onChange={change} onUndo={undo} onSurprise={surprise} />
       </section>
     );
   } else if (step === 'wrap') {
     screen = (
-      <section className={css.screen}>
+      <section className={`${css.screen} ${css.choosing}`}>
         {bar(() => go('pick'))}
         <p className={css.hint}>Choose their paper</p>
         <div className={`${css.stage} ${css.wrapping}`}>{art(wish, 'Your wrapped bouquet')}</div>
@@ -262,11 +265,13 @@ export default function Maayai() {
       ...(wish.note ? [['Blank', '']] : []),
     ];
     screen = (
-      <form className={css.screen} onSubmit={(e) => { e.preventDefault(); go('tuck'); }}>
+      <form className={`${css.screen} ${css.writing}`} onSubmit={(e) => { e.preventDefault(); go('tuck'); }}>
         {bar(() => go('wrap'))}
         <div className={css.occasions} role="group" aria-label="What is it for?">
           {MOODS.map((m) => <button key={m.id} type="button" aria-pressed={wish.occasion === m.id} onClick={() => occasion(m.id)}>{m.id}</button>)}
         </div>
+        {/* wide screens have room to keep the bunch in view while writing */}
+        {desktop && <div className={css.stage}>{art(wish, 'Your wrapped bouquet')}</div>}
         <div className={css.paper}>
           <label>Dear<input value={wish.to} maxLength={LIMITS.name} placeholder="their name" onChange={(e) => set('to', e.target.value)} /></label>
           <textarea
@@ -317,12 +322,12 @@ export default function Maayai() {
           {art(wish, 'Your wrapped bouquet')}
           {letter(() => setReading(true))}
         </div>
-        {step === 'send' && <Hold label="Hold to send" tap="Or tap here to send" onProgress={follow} onDone={send} />}
+        {step === 'send' && <Hold label="Hold to send" tap={`Or ${press} here to send`} onProgress={follow} onDone={send} />}
       </section>
     );
   } else {
     screen = (
-      <section className={css.screen}>
+      <section className={`${css.screen} ${css.split}`}>
         {bar()}
         <div className={css.head1}>
           <h1>Ready for {wish.to || 'them'}</h1>
@@ -356,11 +361,6 @@ export default function Maayai() {
       onClick={(e) => { if (!(e.target as HTMLElement).closest('button, a, input, textarea, label')) petals.current?.burst(e.clientX, e.clientY, 7, 1); }}
     >
       <div className={`studio studio-${mood?.tone ?? 'plain'}`} />
-      <div className={css.desktop}>
-        <h1>Made for phones</h1>
-        <p>Open this page on your phone to send or open virtual flowers.</p>
-        <a className={css.link} href={SHOP}>See real flowers from Chennai shops</a>
-      </div>
       <div className={css.phone}>{screen}</div>
       {reading && (
         <Card

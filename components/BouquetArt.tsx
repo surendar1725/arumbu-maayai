@@ -28,7 +28,6 @@ export function arrange(flowers: number[], shape: typeof HAND = HAND) {
   const [size, least, most] = shape.bloom;
   const bloom = Math.min(most, Math.max(least, size / Math.sqrt(n + 0.6)));
   const spread = n > 1 ? Math.min(shape.spread[1], shape.spread[0] * Math.sqrt(n)) : 0;
-  const arranged = flowers.some((s) => spotOf(s));
   const placed = flowers.map((stem, i) => {
     const r = Math.sqrt((i + 0.5) / n), a = i * 2.39996 + 2.6;
     // where the sender put it, drawn a little closer together inside a wrap; otherwise a place in the dome
@@ -52,8 +51,8 @@ export function arrange(flowers: number[], shape: typeof HAND = HAND) {
     };
   });
   // stacked by height, without moving them in the page, so they can glide to new places
-  // once arranged, the sender's layers count, and a flower plucked afterwards lands on top
-  return placed.map((p) => ({ ...p, z: !arranged ? 1 + placed.filter((o) => o.head.y < p.head.y).length : p.spot ? 1 + p.spot.layer : 14 + p.i }));
+  // flowers the sender moved lie above the rest, in the order they were moved
+  return placed.map((p) => ({ ...p, z: p.spot ? 14 + p.spot.layer : 1 + placed.filter((o) => o.head.y < p.head.y).length }));
 }
 
 // The sprigs, in the order of greens 100, 101, 102: size in pixels, where the stem starts (fraction of width),

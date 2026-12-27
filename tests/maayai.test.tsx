@@ -145,6 +145,14 @@ describe('arranging the bunch', () => {
     expect(bunched().style.left).toBe(moved);
   });
 
+  it('holds only the flower that was moved, and leaves the rest to arrange themselves', () => {
+    begin();
+    drag(45, 0);
+    // a held flower is layered above the automatic ones
+    expect(Number(bunched().style.zIndex)).toBeGreaterThanOrEqual(54);
+    expect(Number(screen.getByRole('button', { name: 'Pink rose in your bunch' }).style.zIndex)).toBeLessThan(54);
+  });
+
   it('keeps the place when the colour changes, and takes a flower out when dragged far down', () => {
     begin();
     const rose = () => screen.getByRole('button', { name: /rose in your bunch/ });
@@ -169,6 +177,55 @@ describe('arranging the bunch', () => {
     expect(got.map(artOf)).toEqual([2, 4, 101]);
     expect(spotOf(got[0])).toEqual({ x: 30, y: 40, layer: 1 });
     expect(decodeWish(encodeWish({ ...bunch, stems: [-1, 4.5, 4] }))!.stems).toEqual([4]);
+  });
+});
+
+describe('on a wide screen', () => {
+  const wide = () => {
+    vi.stubGlobal('PointerEvent', MouseEvent);
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('min-width'), addEventListener() {}, removeEventListener() {} }));
+    // the garden starts 800px across
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 800, top: 0, width: 300, height: 300 } as DOMRect);
+    render(<Maayai />);
+    click('Build your own to send');
+    return screen.getByRole('button', { name: 'Sunflower' });
+  };
+  const carry = (flower: HTMLElement, x: number) => {
+    fireEvent.pointerDown(flower, { clientX: 900, clientY: 300 });
+    fireEvent.pointerMove(flower, { clientX: x, clientY: 300 });
+    fireEvent.pointerUp(flower, { clientX: x, clientY: 300 });
+    fireEvent.click(flower);
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('adds a flower dragged sideways out of the garden', () => {
+    carry(wide(), 300);
+    expect(screen.getByRole('img', { name: 'Your bunch of 1 stems' })).toBeTruthy();
+    expect(screen.getByText(/click to change/)).toBeTruthy();
+  });
+
+  it('keeps a flower that is let go over the garden', () => {
+    carry(wide(), 850);
+    expect(screen.getByRole('img', { name: 'Your bunch of 0 stems' })).toBeTruthy();
+  });
+});
+
+describe('a mouse that loses its release', () => {
+  it('drops the flower instead of keeping it stuck to the pointer', () => {
+    vi.stubGlobal('PointerEvent', class extends MouseEvent {
+      pointerType: string;
+      constructor(type: string, init: PointerEventInit = {}) { super(type, init); this.pointerType = init.pointerType ?? ''; }
+    });
+    const { container } = render(<Maayai />);
+    click('Build your own to send');
+    const flower = screen.getByRole('button', { name: 'Sunflower' });
+    const held = () => container.querySelectorAll('img[style*="rotate"][style*="translate"]').length;
+    fireEvent.pointerDown(flower, { pointerType: 'mouse', clientY: 700, buttons: 1 });
+    fireEvent.pointerMove(flower, { pointerType: 'mouse', clientY: 400, buttons: 1 });
+    expect(held()).toBe(1);
+    fireEvent.pointerMove(flower, { pointerType: 'mouse', clientY: 300, buttons: 0 });
+    expect(held()).toBe(0);
+    expect(screen.getByRole('img', { name: 'Your bunch of 0 stems' })).toBeTruthy();
   });
 });
 

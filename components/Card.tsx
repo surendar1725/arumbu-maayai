@@ -3,6 +3,7 @@
 
 // The card: break the seal, it slides out of its envelope, then swing the cover open and read.
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useDesktop } from '@/lib/desktop';
 import type { Wish } from '@/lib/wish';
 import css from './Card.module.css';
 
@@ -10,6 +11,8 @@ type Props = { wish: Wish; flower: string; onOpen: () => void; onClose: () => vo
 
 export function Card({ wish, flower, onOpen, onClose }: Props) {
   const [stage, setStage] = useState<'sealed' | 'drawn' | 'open'>('sealed');
+  const desktop = useDesktop();
+  const press = desktop ? 'Click' : 'Tap';
   const close = useRef<HTMLButtonElement>(null);
   const start = useRef<number | null>(null);
   const lines = wish.note.split('\n');
@@ -80,7 +83,7 @@ export function Card({ wish, flower, onOpen, onClose }: Props) {
         </div>
       )}
 
-      <p className={css.hint} role="status">{stage === 'sealed' ? 'Tap the seal' : stage === 'drawn' ? 'Tap the card or swipe it left' : ''}</p>
+      <p className={css.hint} role="status">{stage === 'sealed' ? `${press} the seal` : stage === 'drawn' ? `${press} the card or swipe it left` : ''}</p>
     </div>
   );
 }

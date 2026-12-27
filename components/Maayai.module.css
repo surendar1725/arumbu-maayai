@@ -10,7 +10,6 @@
 .phone, .screen { position: relative; display: flex; flex-direction: column; height: 100%; }
 /* short phones scroll rather than squash */
 .screen { overflow-x: hidden; overflow-y: auto; }
-.desktop { display: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .55s; }
 
 .bar { display: flex; flex: none; align-items: center; justify-content: space-between; min-height: 52px; padding: max(10px, env(safe-area-inset-top)) 14px 0; }
@@ -191,8 +190,89 @@
   .paper { margin-top: 6px; padding-top: 8px; }
 }
 
-/* anything bigger than a phone is asked to use one */
-@media (min-width: 768px) and (min-height: 600px) {
-  .phone { display: none; }
-  .desktop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; height: 100%; padding: 24px; text-align: center; }
+/* upright tablets and narrow windows keep the single column, without stretching it */
+@media (min-width: 600px) and (max-width: 899px) and (min-height: 600px) {
+  .screen { width: 100%; max-width: 560px; margin: 0 auto; }
+}
+
+/* Wide screens: the flowers on the left, what you do with them on the right. Nothing here reaches a phone. */
+@media (min-width: 900px) and (min-height: 500px) {
+  .screen { --side: clamp(360px, 36vw, 480px); width: 100%; max-width: 1280px; margin: 0 auto; }
+  .bar { min-height: 72px; padding: 20px 32px 0; }
+  .brand img { width: 108px; height: auto; }
+  .brand em { font-size: 1.625rem; }
+  .page h1 { font-size: clamp(2.25rem, 4vw, 3.5rem); }
+  .stage { padding: 24px; }
+  .stage > div { width: min(100cqw, 100cqh, 720px); }
+  .page .letter { left: calc(50% + min(100cqw, 100cqh, 720px) * .08); top: calc(50% + min(100cqw, 100cqh, 720px) * .16); width: calc(min(100cqw, 100cqh, 720px) * .17); height: calc(min(100cqw, 100cqh, 720px) * .117); }
+  .up { margin-right: 6px; }
+
+  /* two columns. The stage runs the full height on the left */
+  .split, .picking, .choosing, .writing { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); column-gap: 24px; }
+  .split > .bar, .picking > .bar, .choosing > .bar, .writing > .bar { grid-column: 1 / -1; grid-row: 1; }
+
+  /* home, sent and receiving: words and buttons together, centred beside the flowers */
+  .split { grid-template-rows: auto 1fr auto auto 1fr; }
+  .split > .stage { grid-column: 1; grid-row: 2 / -1; }
+  .split > .head1 { grid-column: 2; grid-row: 3; padding: 0 32px 0 0; font-size: 1.0625rem; }
+  .split > .after, .split > .holdArea { grid-column: 2; grid-row: 4; padding: 28px 32px 0 0; }
+
+  /* the bunch on the left, the whole garden on the right */
+  .picking { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .picking > .hint { grid-column: 1; grid-row: 2; font-size: 1.75rem; }
+  .picking > .handStage { grid-column: 1; grid-row: 3; }
+  .picking > .tools { grid-column: 1; grid-row: 4; padding: 0 32px 24px; }
+  .picking > .tray { display: flex; flex-direction: column; grid-column: 2; grid-row: 2 / -1; min-height: 0; margin: 12px 24px 24px 0; padding: 16px 8px; border-radius: 22px; box-shadow: 0 10px 40px rgba(70,52,28,.12); }
+  .tray ul { display: grid; flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 8px 4px; min-height: 0; margin-top: 12px; }
+  .tray li { min-height: 0; }
+  .tray button { width: 100%; height: 100%; cursor: grab; }
+  .tray img { object-fit: contain; object-position: bottom; }
+  .tray button:active { cursor: grabbing; }
+  /* a mouse drag must not select the words and start the browser's own drag, which drops the flower */
+  .picking { user-select: none; -webkit-user-select: none; }
+  .head { cursor: grab; }
+  .head:active { cursor: grabbing; }
+
+  /* paper choices */
+  .choosing { grid-template-rows: auto auto minmax(0, 1fr); }
+  .choosing > .hint { grid-column: 2; grid-row: 2; align-self: end; font-size: 1.75rem; }
+  .choosing > .stage { grid-column: 1; grid-row: 2 / -1; }
+  .choosing > .sheet { grid-column: 2; grid-row: 3; align-self: start; gap: 20px; margin: 20px 32px 0 0; padding: 24px 20px; border-radius: 22px; box-shadow: 0 10px 40px rgba(70,52,28,.12); }
+  .choosing .looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .choosing .looks button { width: auto; padding: 8px 0; font-size: 0.8125rem; }
+  .choosing .looks span { width: 84px; height: 84px; }
+
+  /* writing, with the bunch in view */
+  .writing { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .writing > .stage { grid-column: 1; grid-row: 2 / -1; }
+  .writing > .occasions { grid-column: 2; grid-row: 2; flex-wrap: wrap; margin-top: 12px; padding: 0 32px 0 0; overflow: visible; }
+  .writing > .paper { grid-column: 2; grid-row: 3; margin: 16px 32px 12px 0; }
+  .writing > .after { grid-column: 2; grid-row: 4; padding: 0 32px 24px 0; }
+
+  /* tucking and sending stay in the middle: one thing to watch */
+  .after, .holdArea { width: 100%; max-width: 460px; margin: 0 auto; box-sizing: border-box; }
+  .split > .after, .split > .holdArea { max-width: none; margin: 0; }
+  .holdArea { padding-bottom: 32px; }
+  .folding { width: 340px; }
+
+  /* a pointer deserves an answer */
+  .dark, .light, .glass, .pill, .round, .looks button, .occasions button, .lines button { transition: translate .2s, background-color .2s, box-shadow .2s; }
+  .page :is(.dark, .light, .glass, .pill, .round, .occasions button, .lines button):hover:not(:disabled) { translate: 0 -2px; box-shadow: 0 8px 18px rgba(70,48,20,.18); }
+  .looks button:hover { background: var(--stone); }
+  .tray button:hover:not(:disabled) img { transform: translateY(-6px); }
+
+  /* shorter windows: tighten the writing column so nothing runs over */
+  @media (max-height: 700px) {
+    .writing > .occasions { gap: 6px; margin-top: 4px; }
+    .writing > .occasions button { min-height: 36px; padding: 0 12px; }
+    .writing > .paper { min-height: 0; margin-block: 8px 6px; }
+    .writing .paper textarea { min-height: 32px; }
+    .writing .paper input { min-height: 34px; }
+    .writing .lines button { min-height: 36px; }
+    .writing > .after { padding-bottom: 12px; }
+    .writing .dark { min-height: 44px; }
+    .stage { min-height: 140px; padding-block: 8px; }
+    .holdArea { padding-bottom: 8px; }
+    .head1 { padding-top: 0; }
+  }
 }
