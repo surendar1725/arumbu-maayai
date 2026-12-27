@@ -1,12 +1,13 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-// The first screen. Pull a flower out of the garden into your hand; touch a flower in the bunch to change
-// its colour, or pull it out again.
+// The first screen. Pull a flower out of the garden into your hand; drag the flowers in the bunch to arrange
+// them, touch one to change its colour, or drag it down and out.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { BASE } from '@/lib/base';
 import META from '@/lib/meta.json';
-import { FAMILIES, familyOf, MAX_GREENS, MAX_STEMS, stemOf } from '@/lib/stems';
+import { artOf, FAMILIES, familyOf, MAX_GREENS, MAX_STEMS, placed, spotOf, stemOf } from '@/lib/stems';
 import { isGreen, room } from '@/lib/wish';
 import { arrange, BouquetArt } from './BouquetArt';
 import css from './Maayai.module.css';
@@ -15,6 +16,12 @@ const RISE = 22; // how far up a finger goes before it is plucking
 const SLIDE = 14; // how far sideways, without rising, before it is sliding the garden
 const LIFT = 30; // how far above where it started it must be let go to join the bunch
 const HELD = 170; // width of the flower in the hand
+const OUT = 90; // dragged this far down the bunch, in percent, a flower comes out
+// a flower's head stays on the bunch, inside an oval the wrap will cover
+function within(x: number, y: number) {
+  const far = Math.max(1, Math.hypot((x - 50) / 30, (y - 36) / 23));
+  return { x: 50 + (x - 50) / far, y: 36 + (y - 36) / far };
+}
 
 const picture = (art: number) => (isGreen(art) ? `${BASE}/flowers/sprig-${art - 100}.webp` : `${BASE}/flowers/stem-${art}.webp`);
 // where the finger holds a flower, as a fraction of its picture
@@ -27,7 +34,7 @@ const buzz = (ms: number) => navigator.vibrate?.(ms);
 const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 type Props = { stems: number[]; onChange: (stems: number[]) => void; onUndo: () => void; onSurprise: () => void };
-type Held = { art: number; x: number; y: number; tilt: number; out?: boolean };
+type Held = { art: number; x: number; y: number; tilt: number };
 
 export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
   const [held, setHeld] = useState<Held | null>(null);
@@ -43,14 +50,19 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
   const dragged = useRef(false);
   const flight = useRef<{ key: string; x: number; y: number; width: number } | null>(null);
   const holder = useRef<HTMLDivElement>(null);
+  // the flower in the bunch being dragged, and whether letting go would take it out
+  const moving = useRef<{ img: HTMLElement; head: HTMLElement; z: string } | null>(null);
+  const [leaving, setLeaving] = useState(false);
 
   // Safari can still start a scroll of its own despite touch-action, which would cancel the pull
   const shelf = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = shelf.current;
-    const keep = (e: Event) => e.preventDefault();
-    el?.addEventListener('touchmove', keep, { passive: false });
-    return () => el?.removeEventListener('touchmove', keep);
+    const els = [shelf.current, holder.current];
+    const keep = (e: Event) => {
+      if (e.target instanceof Element && (shelf.current?.contains(e.target) || e.target.closest('button'))) e.preventDefault();
+    };
+    els.forEach((el) => el?.addEventListener('touchmove', keep, { passive: false }));
+    return () => els.forEach((el) => el?.removeEventListener('touchmove', keep));
   }, []);
 
   const flowers = stems.filter((s) => !isGreen(s));
@@ -73,7 +85,8 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
     if (chosen === null) return;
     const at = place(chosen);
     buzz(8);
-    onChange(stems.map((s, i) => (i === at ? art : s)));
+    // a new colour stays where the old one was put
+    onChange(stems.map((s, i) => (i === at ? s - artOf(s) + art : s)));
   };
 
   const pluck = (art: number, x: number, y: number, width: number) => {
@@ -106,6 +119,49 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
     );
   }, [stems]);
 
+  // how far down the bunch a point is, in percent
+  const depth = (clientY: number) => {
+    const box = holder.current!.getBoundingClientRect();
+    return ((clientY - box.top) / box.height) * 100;
+  };
+  // the flower follows the finger; nothing is saved until it is let go
+  const carry = (i: number, button: HTMLElement, dx: number, dy: number) => {
+    if (!moving.current) {
+      const img = holder.current?.querySelector<HTMLElement>(`[data-n="${i}"]`);
+      if (!img) return;
+      moving.current = { img, head: button, z: img.style.zIndex };
+      img.style.transition = 'none';
+      img.style.zIndex = '29';
+    }
+    moving.current.img.style.translate = `${dx}px ${dy}px`;
+    button.style.translate = `calc(-50% + ${dx}px) calc(-50% + ${dy}px)`;
+  };
+  const putDown = () => {
+    const m = moving.current;
+    if (!m) return;
+    moving.current = null;
+    setLeaving(false);
+    m.img.style.translate = m.head.style.translate = '';
+    m.img.style.zIndex = m.z;
+    // let the new place take hold before flowers glide again
+    void m.img.offsetWidth;
+    m.img.style.transition = '';
+  };
+  // every flower keeps the place it has; the one moved takes its new place, on top
+  const settle = (i: number, dx: number, dy: number) => {
+    const box = holder.current!.getBoundingClientRect();
+    const to = within(heads[i].head.x + (dx / (box.width || 1)) * 100, heads[i].head.y + (dy / (box.height || 1)) * 100);
+    const order = [...heads].sort((a, b) => Number(a.i === i) - Number(b.i === i) || a.z - b.z);
+    const next = [...stems];
+    order.forEach((h, layer) => {
+      const at = place(h.i), spot = h.i === i ? to : h.head;
+      next[at] = placed(stems[at], spot.x, spot.y, layer);
+    });
+    buzz(8);
+    setChosen(null);
+    flushSync(() => onChange(next));
+  };
+
   const rest = (button: HTMLElement) => {
     const img = button.querySelector('img');
     if (img) img.style.transform = '';
@@ -117,7 +173,8 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
     pull.current = { art, x: e.clientX, y: e.clientY, off: false, last: e.clientX, speed: 0 };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
-  const move = (out: boolean) => (e: PointerEvent<HTMLButtonElement>) => {
+  const move = (bunched?: number) => (e: PointerEvent<HTMLButtonElement>) => {
+    const out = bunched !== undefined;
     const p = pull.current;
     if (!p) return;
     // A thumb swings in an arc and often sets off sideways, so nothing is settled by the first few pixels:
@@ -144,16 +201,20 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
       buzz(8);
       rest(e.currentTarget);
     }
-    if (p.off) {
+    if (p.off && out) {
+      carry(bunched, e.currentTarget, e.clientX - p.x, e.clientY - p.y);
+      setLeaving(depth(e.clientY) > OUT);
+    } else if (p.off) {
       // the stem swings behind the finger
       const tilt = Math.max(-22, Math.min(22, (p.last - e.clientX) * 1.6));
       p.last = e.clientX;
-      setHeld({ art: p.art, x: e.clientX, y: e.clientY, tilt, out });
+      setHeld({ art: p.art, x: e.clientX, y: e.clientY, tilt });
     }
   };
   const cancel = (e: PointerEvent<HTMLButtonElement>) => {
     pull.current = null;
     rest(e.currentTarget);
+    putDown();
     setHeld(null);
   };
   // the pull that just ended, if the flower really came off
@@ -184,7 +245,7 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
 
   const family = FAMILIES.find((f) => f.name === showing)!;
   const current = picked ? familyOf(flowers[chosen!]) : family;
-  const offered = picked ? flowers[chosen!] : colours[current.name] ?? current.stems[0].art;
+  const offered = picked ? artOf(flowers[chosen!]) : colours[current.name] ?? current.stems[0].art;
   const greens = stems.length - flowers.length;
 
   return (
@@ -193,14 +254,16 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
         <p className={css.hint} role="status">Make their bunch</p>
       ) : (
         <p className={css.hint} role="status">
-          {picked
-            ? 'Pick a colour, or pull it out.'
+          {leaving
+            ? 'Let go to take it out.'
+            : picked
+            ? 'Pick a colour, or remove it.'
             : flowers.length >= MAX_STEMS
               ? 'Your bunch is full. Wrap it!'
-              : `${flowers.length} ${flowers.length === 1 ? 'flower' : 'flowers'}${greens ? `, ${greens} ${greens === 1 ? 'green' : 'greens'}` : ''}. Touch one to change it.`}
+              : `${flowers.length} ${flowers.length === 1 ? 'flower' : 'flowers'}${greens ? `, ${greens} ${greens === 1 ? 'green' : 'greens'}` : ''}. Drag to arrange, tap to change.`}
         </p>
       )}
-      <div className={`${css.stage} ${css.handStage} ${held && !held.out ? css.waiting : ''}`} onClick={() => setChosen(null)}>
+      <div className={`${css.stage} ${css.handStage} ${held ? css.waiting : ''}`} onClick={() => setChosen(null)}>
         <div ref={holder} className={css.holder}>
           <div className={css.sway}>
             <BouquetArt stems={stems} wrapped={false} label={`Your bunch of ${stems.length} stems`} />
@@ -215,12 +278,13 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
               aria-pressed={chosen === i}
               style={{ left: `${head.x}%`, top: `${head.y}%`, width: `${head.size * 0.72}%`, zIndex: 40 + z }}
               onPointerDown={down(art)}
-              onPointerMove={move(true)}
+              onPointerMove={move(i)}
               onPointerCancel={cancel}
               onPointerUp={(e) => {
                 const p = release(e);
-                // pulled down and away, it goes back to the garden
-                if (p && e.clientY - p.y > 70) remove(i);
+                if (!p) return;
+                if (depth(e.clientY) > OUT) remove(i);
+                else settle(i, e.clientX - p.x, e.clientY - p.y);
               }}
               onClick={(e) => {
                 e.stopPropagation();
@@ -239,7 +303,11 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
         </div>
       </div>
       <div className={css.tools}>
-        <button type="button" className={css.glass} onClick={() => { setChosen(null); onSurprise(); }}>Pick for me</button>
+        <div className={css.stack}>
+          {/* forgets where flowers were dragged to, so they fall back into a neat bunch */}
+          <button type="button" className={css.glass} disabled={stems.every((s) => !spotOf(s))} onClick={() => { setChosen(null); buzz(10); onChange(stems.map(artOf)); }}>Auto arrange</button>
+          <button type="button" className={css.glass} onClick={() => { setChosen(null); onSurprise(); }}>Pick for me</button>
+        </div>
         <button type="button" className={css.glass} disabled={!stems.length} onClick={() => { setChosen(null); onUndo(); }}>Undo</button>
       </div>
       <div ref={shelf} className={css.tray} onContextMenu={(e) => e.preventDefault()}>
@@ -263,7 +331,7 @@ export function Picker({ stems, onChange, onUndo, onSurprise }: Props) {
                   disabled={!room(stems, art)}
                   className={i === 0 && !stems.length ? css.beckon : undefined}
                   onPointerDown={down(art)}
-                  onPointerMove={move(false)}
+                  onPointerMove={move()}
                   onPointerCancel={cancel}
                   onPointerUp={(e) => {
                     const p = release(e);

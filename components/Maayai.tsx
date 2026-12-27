@@ -7,7 +7,7 @@ import { flushSync } from 'react-dom';
 import { BASE } from '@/lib/base';
 import { moodOf, MOODS } from '@/lib/moods';
 import { load, pictures } from '@/lib/pictures';
-import { stemOf, STEMS } from '@/lib/stems';
+import { artOf, stemOf, STEMS } from '@/lib/stems';
 import { decodeWish, encodeWish, isGreen, LIMITS, LOOKS, type Wish } from '@/lib/wish';
 import { BouquetArt } from './BouquetArt';
 import { Card } from './Card';
@@ -46,6 +46,8 @@ export default function Maayai() {
   const [status, setStatus] = useState('');
   const petals = useRef<PetalsHandle>(null);
   const flowersEl = useRef<HTMLDivElement>(null);
+  // earlier bunches, so Undo takes back a move as well as a pluck
+  const past = useRef<number[][]>([]);
 
   useEffect(() => {
     const read = () => {
@@ -88,8 +90,14 @@ export default function Maayai() {
     setWish((w) => ({ ...w, occasion: id, note: STARTERS.includes(w.note) ? moodOf(id)!.lines[0] : w.note }));
   const go = (next: Step) => glide(() => setStep(next));
   const set = (key: 'to' | 'from' | 'note', value: string) => setWish((w) => ({ ...w, [key]: value }));
-  const change = (stems: number[]) => setWish((w) => ({ ...w, stems }));
-  const undo = () => setWish((w) => ({ ...w, stems: w.stems.slice(0, -1) }));
+  const change = (stems: number[]) => {
+    past.current.push(wish.stems);
+    setWish((w) => ({ ...w, stems }));
+  };
+  const undo = () => {
+    const before = past.current.pop() ?? wish.stems.slice(0, -1);
+    setWish((w) => ({ ...w, stems: before }));
+  };
   const surprise = () => {
     const pool = STEMS.filter((s) => !isGreen(s.art)).sort(() => Math.random() - 0.5).slice(0, 3).map((s) => s.art);
     change([...Array.from({ length: 7 }, (_, i) => pool[i % pool.length]), 102, 101]);
@@ -129,6 +137,7 @@ export default function Maayai() {
   };
   const start = (seed: Partial<Wish> = {}) => {
     window.history.replaceState(null, '', window.location.pathname);
+    past.current = [];
     glide(() => {
       setGift(null);
       setWish({ ...EMPTY, ...seed });
@@ -356,7 +365,7 @@ export default function Maayai() {
       {reading && (
         <Card
           wish={shown}
-          flower={`${BASE}/flowers/stem-${shown.stems.find((s) => !isGreen(s))}.webp`}
+          flower={`${BASE}/flowers/stem-${artOf(shown.stems.find((s) => !isGreen(s))!)}.webp`}
           onOpen={() => { setRead(true); petals.current?.fall(45); }}
           onClose={() => setReading(false)}
         />

@@ -1,8 +1,7 @@
 // A virtual bouquet travels entirely inside its link, after the "#". That part is never sent to the server,
 // so there is nothing to store and the note stays between the two people.
 import { MOODS } from './moods';
-import { MAX_GREENS, MAX_STEMS, PAPERS, RIBBONS, STEMS } from './stems';
-
+import { artOf, MAX_GREENS, MAX_STEMS, PAPERS, RIBBONS, STEMS } from './stems';
 
 // long enough for a letter or a poem; the link grows with what is written
 export const LIMITS = { name: 30, note: 1500 };
@@ -13,7 +12,7 @@ export const OCCASIONS = MOODS.map((m) => m.id);
 // paper and ribbon that go together
 export const LOOKS = [['Kraft', 'Red'], ['Gauze', 'Pink'], ['Frosted', 'Ivory'], ['Newsprint', 'Red'], ['Dotted', 'White']] as const;
 
-export const isGreen = (art: number) => art >= 100;
+export const isGreen = (stem: number) => artOf(stem) >= 100;
 export const room = (stems: number[], art: number) =>
   stems.filter((s) => isGreen(s) === isGreen(art)).length < (isGreen(art) ? MAX_GREENS : MAX_STEMS);
 
@@ -29,7 +28,7 @@ export function decodeWish(code: string): Wish | null {
     const [version, stems, paper, ribbon, to, from, note, occasion] = JSON.parse(fromBase64(code));
     if (version !== 1 || !Array.isArray(stems)) return null;
     const kept: number[] = [];
-    for (const art of stems.slice(0, MAX_STEMS + MAX_GREENS)) if (STEMS.some((s) => s.art === art) && room(kept, art)) kept.push(art);
+    for (const art of stems.slice(0, MAX_STEMS + MAX_GREENS)) if (Number.isSafeInteger(art) && art >= 0 && STEMS.some((s) => s.art === artOf(art)) && room(kept, art)) kept.push(art);
     if (!kept.some((art) => !isGreen(art))) return null;
     const text = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '');
     return {

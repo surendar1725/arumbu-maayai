@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Maayai from '@/components/Maayai';
+import { artOf, placed, spotOf } from '@/lib/stems';
 import { decodeWish, encodeWish } from '@/lib/wish';
 
 // jsdom fetches no pictures, so stand in for them and decide when they arrive
@@ -97,6 +98,77 @@ describe('changing the bunch', () => {
     click('purple tulip in the garden');
     click('Purple tulip');
     expect(screen.getByRole('button', { name: 'Purple tulip in your bunch' })).toBeTruthy();
+  });
+});
+
+describe('arranging the bunch', () => {
+  const bunched = () => screen.getByRole('button', { name: 'Sunflower in your bunch' });
+  const begin = () => {
+    vi.stubGlobal('PointerEvent', MouseEvent);
+    // the bunch is a 300px square at the top left
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 300, height: 300, right: 300, bottom: 300 } as DOMRect);
+    render(<Maayai />);
+    click('Build your own to send');
+    click('Sunflower');
+    click('Pink rose');
+  };
+  const drag = (dx: number, dy: number) => {
+    const flower = bunched();
+    fireEvent.pointerDown(flower, { clientX: 150, clientY: 100 });
+    fireEvent.pointerMove(flower, { clientX: 150 + dx, clientY: 100 + dy });
+    fireEvent.pointerUp(flower, { clientX: 150 + dx, clientY: 100 + dy });
+    fireEvent.click(flower);
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('leaves a dragged flower where it was put, and Undo takes the move back', () => {
+    begin();
+    const before = bunched().style.left;
+    drag(45, 0);
+    expect(parseFloat(bunched().style.left) - parseFloat(before)).toBeGreaterThan(10);
+    expect(screen.getByRole('img', { name: 'Your bunch of 2 stems' })).toBeTruthy();
+    click('Undo');
+    expect(bunched().style.left).toBe(before);
+  });
+
+  it('puts moved flowers back with Auto arrange, which Undo can take back', () => {
+    begin();
+    const button = () => screen.getByRole('button', { name: 'Auto arrange' }) as HTMLButtonElement;
+    const before = bunched().style.left;
+    expect(button().disabled).toBe(true);
+    drag(45, 0);
+    const moved = bunched().style.left;
+    click('Auto arrange');
+    expect(bunched().style.left).toBe(before);
+    expect(button().disabled).toBe(true);
+    click('Undo');
+    expect(bunched().style.left).toBe(moved);
+  });
+
+  it('keeps the place when the colour changes, and takes a flower out when dragged far down', () => {
+    begin();
+    const rose = () => screen.getByRole('button', { name: /rose in your bunch/ });
+    fireEvent.click(rose());
+    click('Change to red');
+    const at = parseFloat(rose().style.left);
+    drag(45, 0);
+    // saved in whole percent, so within half of one
+    expect(Math.abs(parseFloat(rose().style.left) - at)).toBeLessThanOrEqual(0.5);
+    const moved = rose().style.left;
+    fireEvent.click(rose());
+    click('Change to cream');
+    expect(rose().style.left).toBe(moved);
+    drag(0, 250);
+    expect(screen.queryByRole('button', { name: 'Sunflower in your bunch' })).toBeNull();
+  });
+
+  it('sends the arrangement in the link', () => {
+    const stems = [placed(2, 30, 40, 1), placed(4, 70, 20, 0), 101];
+    const got = decodeWish(encodeWish({ ...bunch, stems }))!.stems;
+    expect(got).toEqual(stems);
+    expect(got.map(artOf)).toEqual([2, 4, 101]);
+    expect(spotOf(got[0])).toEqual({ x: 30, y: 40, layer: 1 });
+    expect(decodeWish(encodeWish({ ...bunch, stems: [-1, 4.5, 4] }))!.stems).toEqual([4]);
   });
 });
 

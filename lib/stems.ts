@@ -48,8 +48,17 @@ export const FAMILIES: { name: string; stems: Stem[] }[] = [
 ];
 
 export const STEMS = FAMILIES.flatMap((f) => f.stems);
-export const stemOf = (art: number) => STEMS.find((s) => s.art === art)!;
-export const familyOf = (art: number) => FAMILIES.find((f) => f.stems.some((s) => s.art === art))!;
+// A stem in a bunch is its art, plus, once the sender has arranged it, where its head was put:
+// x and y in percent of the picture held in the hand, and which layer it lies in.
+export const artOf = (stem: number) => stem % 1000;
+export function spotOf(stem: number) {
+  const code = Math.floor(stem / 1000) - 1;
+  return code < 0 ? null : { x: code % 101, y: Math.floor(code / 101) % 101, layer: Math.min(MAX_STEMS, Math.floor(code / 10201)) };
+}
+export const placed = (stem: number, x: number, y: number, layer: number) => artOf(stem) + 1000 * (1 + Math.round(x) + 101 * Math.round(y) + 10201 * layer);
+
+export const stemOf = (stem: number) => STEMS.find((s) => s.art === artOf(stem))!;
+export const familyOf = (stem: number) => FAMILIES.find((f) => f.stems.some((s) => s.art === artOf(stem)))!;
 
 export const PAPERS = ['Kraft', 'Gauze', 'Frosted', 'Newsprint', 'Dotted'] as const;
 export const RIBBONS = ['Red', 'Pink', 'Ivory', 'White'] as const;
