@@ -225,6 +225,7 @@ export default function Maayai() {
         <div className={`${css.stage} ${css.hero}`} aria-hidden="true">{art(HERO, '')}</div>
         <div className={css.after}>
           <button type="button" className={css.dark} onClick={(e) => { petals.current?.burst(e.clientX, e.clientY, 26); go('pick'); }}>Build your own to send</button>
+          <p className={css.soon}>Arumbu flower shops in Chennai, coming soon</p>
         </div>
       </section>
     );
